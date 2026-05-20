@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+/>
+<title>Air Drawing App</title>
+
+<style>
+/* ========================================
+   RESET
+======================================== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg-1: #0b1020;
+  --bg-2: #111827;
+  --panel: rgba(255, 255, 255, 0.08);
+  --panel-border: rgba(255, 255, 255, 0.12);
+  --text: #ffffff;
+  --muted: #9ca3af;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  --radius: 20px;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px 12px;
+  background:
+    radial-gradient(circle at top left, #1d4ed8 0%, transparent 35%),
+    radial-gradient(circle at top right, #7c3aed 0%, transparent 35%),
+    linear-gradient(135deg, var(--bg-1), var(--bg-2));
+}
+
+.app {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* ========================================
+   HEADER
+======================================== */
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.header p {
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+/* ========================================
+   TOOLBAR
+======================================== */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  padding: 14px;
+  margin-bottom: 20px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+input[type="color"] {
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  width: 100px;
+}
+
+button {
+  border: none;
+  cursor: pointer;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: 0.2s ease;
+  touch-action: manipulation;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* ========================================
+   STAGE
+======================================== */
+.stage-card {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(20px);
+  border-radius: var(--radius);
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 80vh;
+  background: #000;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .stage {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+video,
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Mirror only front-facing cameras */
+.mirror {
+  transform: scaleX(-1);
+}
+
+#drawingCanvas {
+  z-index: 2;
+}
+
+#overlayCanvas {
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ========================================
+   STATUS
+======================================== */
+.status {
+  margin-top: 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.footer {
+  margin-top: 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Mobile toolbar stacking */
+@media (max-width: 640px) {
+  .toolbar {
+    justify-content: center;
+  }
+
+  .tool-group {
+    flex-wrap: wrap;
+  }
+
+  input[type="range"] {
+    width: 80px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <h1>Air Drawing App</h1>
+    <p>
+      Pinch your thumb and index finger together to draw in the air.
+      Works on desktop and mobile.
+    </p>
+  </header>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <label for="colorPicker">Color</label>
+      <input type="color" id="colorPicker" value="#ff3b30" />
+    </div>
+
+    <div class="tool-group">
+      <label for="brushSize">Brush</label>
+      <input
+        type="range"
+        id="brushSize"
+        min="1"
+        max="20"
+        value="5"
+      />
+    </div>
+
+    <button class="btn-danger" id="clearBtn">Clear</button>
+    <button class="btn-secondary" id="downloadBtn">Download PNG</button>
+  </div>
+
+  <div class="stage-card">
+    <div class="stage">
+      <video
+        id="video"
+        autoplay
+        playsinline
+        muted
+      ></video>
+
+      <canvas id="drawingCanvas"></canvas>
+      <canvas id="overlayCanvas"></canvas>
+    </div>
+
+    <div class="status" id="statusText">Initializing...</div>
+  </div>
+
+  <div class="footer">
+    Runs entirely in your browser using MediaPipe hand tracking.
+    No Python required.
+  </div>
+</div>
+
+<script type="module">
+import {
+  HandLandmarker,
+  FilesetResolver
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const video = document.getElementById("video");
+const drawingCanvas = document.getElementById("drawingCanvas");
+const overlayCanvas = document.getElementById("overlayCanvas");
+
+const drawCtx = drawingCanvas.getContext("2d");
+const overlayCtx = overlayCanvas.getContext("2d");
+
+const colorPicker = document.getElementById("colorPicker");
+const brushSize = document.getElementById("brushSize");
+const clearBtn = document.getElementById("clearBtn");
+const downloadBtn = document.getElementById("downloadBtn");
+const statusText = document.getElementById("statusText");
+
+let handLandmarker;
+let lastX = null;
+let lastY = null;
+let useMirror = true;
+
+/* ========================================
+   STATUS
+======================================== */
+function setStatus(text) {
+  statusText.textContent = text;
+}
+
+/* ========================================
+   CAMERA SETUP
+======================================== */
+async function setupCamera() {
+  const isMobile =
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  let constraints = {
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      facingMode: isMobile
+        ? { ideal: "environment" }
+        : "user"
+    }
+  };
+
+  let stream;
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(
+      constraints
+    );
+  } catch {
+    // Fallback
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: true
+    });
+  }
+
+  video.srcObject = stream;
+
+  await new Promise(resolve => {
+    video.onloadedmetadata = resolve;
+  });
+
+  await video.play();
+
+  // Detect if front camera is used
+  const track = stream.getVideoTracks()[0];
+  const settings = track.getSettings();
+
+  useMirror = settings.facingMode !== "environment";
+
+  if (useMirror) {
+    video.classList.add("mirror");
+    drawingCanvas.classList.add("mirror");
+    overlayCanvas.classList.add("mirror");
+  }
+}
+
+/* ========================================
+   CANVAS RESIZE
+======================================== */
+function resizeCanvases() {
+  const rect = video.getBoundingClientRect();
+
+  [drawingCanvas, overlayCanvas].forEach(canvas => {
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+  });
+
+  drawCtx.lineCap = "round";
+  drawCtx.lineJoin = "round";
+}
+
+/* ========================================
+   HAND TRACKING
+======================================== */
+async function setupHandTracking() {
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  handLandmarker =
+    await HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+      },
+      runningMode: "VIDEO",
+      numHands: 1
+    });
+}
+
+/* ========================================
+   UTILS
+======================================== */
+function distance(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function drawPointer(x, y, active) {
+  overlayCtx.clearRect(
+    0,
+    0,
+    overlayCanvas.width,
+    overlayCanvas.height
+  );
+
+  overlayCtx.beginPath();
+  overlayCtx.arc(x, y, active ? 12 : 8, 0, Math.PI * 2);
+  overlayCtx.fillStyle = active
+    ? "rgba(34,197,94,0.95)"
+    : "rgba(255,255,255,0.95)";
+  overlayCtx.fill();
+}
+
+/* ========================================
+   MAIN LOOP
+======================================== */
+function processFrame() {
+  const results =
+    handLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
+
+  overlayCtx.clearRect(
+    0,
+    0,
+    overlayCanvas.width,
+    overlayCanvas.height
+  );
+
+  if (results.landmarks.length > 0) {
+    const hand = results.landmarks[0];
+    const indexTip = hand[8];
+    const thumbTip = hand[4];
+
+    const pinchDistance = distance(indexTip, thumbTip);
+    const isDrawing = pinchDistance < 0.05;
+
+    let x = indexTip.x * drawingCanvas.width;
+    let y = indexTip.y * drawingCanvas.height;
+
+    // If mirrored, flip coordinates
+    if (useMirror) {
+      x = drawingCanvas.width - x;
+    }
+
+    drawPointer(x, y, isDrawing);
+
+    if (isDrawing) {
+      setStatus("Drawing...");
+
+      if (lastX !== null && lastY !== null) {
+        drawCtx.strokeStyle = colorPicker.value;
+        drawCtx.lineWidth =
+          Number(brushSize.value);
+
+        drawCtx.beginPath();
+        drawCtx.moveTo(lastX, lastY);
+        drawCtx.lineTo(x, y);
+        drawCtx.stroke();
+      }
+
+      lastX = x;
+      lastY = y;
+    } else {
+      setStatus("Hand detected");
+      lastX = null;
+      lastY = null;
+    }
+  } else {
+    setStatus("Show your hand to the camera");
+    lastX = null;
+    lastY = null;
+  }
+
+  requestAnimationFrame(processFrame);
+}
+
+/* ========================================
+   BUTTONS
+======================================== */
+clearBtn.addEventListener("click", () => {
+  drawCtx.clearRect(
+    0,
+    0,
+    drawingCanvas.width,
+    drawingCanvas.height
+  );
+});
+
+downloadBtn.addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = "air-drawing.png";
+  link.href =
+    drawingCanvas.toDataURL("image/png");
+  link.click();
+});
+
+window.addEventListener("resize", resizeCanvases);
+
+/* ========================================
+   INIT
+======================================== */
+(async function init() {
+  try {
+    setStatus("Starting camera...");
+    await setupCamera();
+
+    resizeCanvases();
+
+    setStatus("Loading hand tracking...");
+    await setupHandTracking();
+
+    setStatus("Show your hand to the camera");
+    processFrame();
+  } catch (error) {
+    console.error(error);
+    setStatus("Camera access failed.");
+    alert(
+      "Please allow camera access and reload the page."
+    );
+  }
+})();
+</script>
+
+</body>
+</html>
